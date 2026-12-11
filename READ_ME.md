@@ -6,6 +6,26 @@ REQUIREMENTS:
 - OpenFOAM foundation release (code tested against version 14 modules)
 - At least python 3.9(standard library only, no dependancies required)
 
+CASE FOLDER STRUCTURE:
+required: initial fields
+
+├── constant/
+│   ├── momentumTransport       required   simulationType and model
+│   ├── physicalProperties      required   used to detect the flow type
+│   ├── g                       VoF only
+│   ├── geometry/               snappyHexMesh only (.obj, .stl, .gz allowed)
+│   └── polyMesh/               optional   existing mesh to reuse
+├── system/
+│   ├── controlDict             required   solver (or application), startFrom
+│   ├── fvSchemes               required   ddtSchemes/default
+│   ├── fvSolution              required   add potentialFlow to enable potentialFoam
+│   ├── blockMeshDict           required to mesh, unless Allrun gives -dict
+│   ├── snappyHexMeshDict       optional   enables snappyHexMesh
+│   ├── surfaceFeaturesDict     optional   needed if .eMesh feature files are missing
+│   └── setFieldsDict           VoF only   enables setFields
+├── Allrun                      optional   -dict paths, preprocessing flags
+└── Allrun.pre                  optional   same as Allrun
+
 SUPPORTED MODULES:
 Meshing:blockMeshDict,snappyHexMeshDict,surfaceFeaturesDict
 turbulence models:RAS,LES,laminar
@@ -73,34 +93,34 @@ Known limitations documentation:
 PASSED TEST CASES:
 
 pitzDailyLES
-simulation type: LES
-solver module:incompressibleFluid
-time treatment: transient
-turbulence model: dynamicKEqn
+- simulation type: LES
+- solver module:incompressibleFluid
+- time treatment: transient
+- turbulence model: dynamicKEqn
 
 motorBike
-simulation type: RAS
-solver module:incompressibleFluid
-time treatment: steady
-turbulence model: SpalartAllmaras
+- simulation type: RAS
+- solver module:incompressibleFluid
+- time treatment: steady
+- turbulence model: SpalartAllmaras
 
 motorBikeSteady
-simulation type: RAS
-solver module:incompressibleFluid
-time treatment: steady
-turbulence model: SpalartAllmaras
+- simulation type: RAS
+- solver module:incompressibleFluid
+- time treatment: steady
+- turbulence model: SpalartAllmaras
 
 cavity
-simulation type: RAS
-solver module: incompressibleFluid
-time treatment: transient
-turbulence model: kEpsilon
+- simulation type: RAS
+- solver module: incompressibleFluid
+- time treatment: transient
+- turbulence model: kEpsilon
 
 pitzDaily
-simulation type: laminar
-solver module: incompressibleFluid
-time treatment: transient
-turbulence model: None
+- simulation type: laminar
+- solver module: incompressibleFluid
+- time treatment: transient
+- turbulence model: None
 -----------------------------------------------------------------------------------------------------
 Documented unresolved edge cases:
 - laminar simulations soemtimes don't have momentumTransport 
