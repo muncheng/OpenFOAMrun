@@ -1,0 +1,495 @@
+{
+  "_about": "Rules database for choosing the OpenFOAM solver and preprocessing steps,Can be edited by adding solvers, turbulence models, rules or preprocessing steps without touching the Python engine.",
+  "ddt_schemes": {
+    "steadyState": "steady",
+    "Euler": "transient",
+    "backward": "transient",
+    "CrankNicolson": "transient",
+    "localEuler": "pseudo-transient"
+  },
+  "turbulence_models": {
+    "kEpsilon": {"type": "RAS","fields": ["k","epsilon","nut"]},
+    "realizableKE": {"type": "RAS","fields": ["k","epsilon","nut"]},
+    "RNGkEpsilon": {"type": "RAS","fields": ["k","epsilon","nut"]},
+    "LaunderSharmaKE": {"type": "RAS","fields": ["k","epsilon","nut"]},
+    "kOmega":{"type": "RAS","fields": ["k","omega","nut"]},
+    "kOmegaSST": {"type": "RAS","fields": ["k","omega","nut"]},
+    "SpalartAllmaras": {"type": "RAS","fields": ["nuTilda","nut"]},
+    "SpalartAllmarasDDES": {"type": "LES", "fields": ["nuTilda", "nut"]},
+    "v2f": {"type": "RAS","fields": ["k","epsilon","v2","f","nut"]},
+    "Smagorinsky": {"type": "LES","fields": ["nut"]},
+    "WALE": {"type": "LES","fields": ["nut"]},
+    "kEqn": {"type": "LES","fields": ["k","nut"]},
+    "dynamicKEqn": {"type": "LES","fields": ["k","nut"]},
+    "SpalartAllmarasDES": {"type": "LES","fields": ["nuTilda","nut"]},
+    "kOmegaSSTDES": {"type": "LES","fields": ["k","omega","nut"]}
+  },
+  "rules": [
+    {
+      "name": "les_needs_transient",
+      "if": {
+        "simulation_type": [
+          "LES"
+        ]
+      },
+      "then": {
+        "conditions": {
+          "time_treatment": [
+            "transient"
+          ]
+        }
+      },
+      "message": "LES resolves unsteady eddies, so it needs a transient ddt scheme"
+    },
+    {
+      "name": "compressible_turbulence_needs_alphat",
+      "if": {
+        "flow_regime": [
+          "compressible"
+        ],
+        "simulation_type": [
+          "RAS",
+          "LES"
+        ]
+      },
+      "then": {
+        "requires": {
+          "fields": [
+            "alphat"
+          ]
+        }
+      },
+      "message": "Turbulent compressible cases need a turbulent thermal diffusivity field"
+    }
+  ],
+  "solvers": {
+    "incompressibleFluid": {
+      "style": "modular",
+      "executable": "foamRun",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "incompressible"
+        ],
+        "time_treatment": [
+          "steady",
+          "transient"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS",
+          "LES"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p"
+        ],
+        "files": [
+          [
+            "constant/physicalProperties",
+            "constant/transportProperties"
+          ],
+          [
+            "constant/momentumTransport"
+          ]
+        ]
+      },
+      "notes": "Covers what simpleFoam/pimpleFoam/pisoFoam did. Add pseudo-transient if your version supports local time stepping for this module."
+    },
+    "fluid": {
+      "style": "modular",
+      "executable": "foamRun",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "compressible"
+        ],
+        "time_treatment": [
+          "steady",
+          "transient",
+          "pseudo-transient"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS",
+          "LES"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p",
+          "T"
+        ],
+        "files": [
+          [
+            "constant/physicalProperties",
+            "constant/thermophysicalProperties"
+          ],
+          [
+            "constant/momentumTransport"
+          ]
+        ]
+      }
+    },
+    "incompressibleVoF": {
+      "style": "modular",
+      "executable": "foamRun",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "multiphase"
+        ],
+        "time_treatment": [
+          "transient"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS",
+          "LES"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p_rgh",
+          "alpha.*"
+        ],
+        "files": [
+          [
+            "constant/physicalProperties"
+          ],
+          [
+            "constant/g"
+          ],
+          [
+            "constant/momentumTransport"
+          ]
+        ]
+      }
+    },
+    "simpleFoam": {
+      "style": "legacy",
+      "executable": "simpleFoam",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "incompressible"
+        ],
+        "time_treatment": [
+          "steady"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p"
+        ],
+        "files": [
+          [
+            "constant/transportProperties",
+            "constant/physicalProperties"
+          ],
+          [
+            "constant/momentumTransport",
+            "constant/turbulenceProperties"
+          ]
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "SIMPLE"
+          }
+        ]
+      }
+    },
+    "pimpleFoam": {
+      "style": "legacy",
+      "executable": "pimpleFoam",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "incompressible"
+        ],
+        "time_treatment": [
+          "transient"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS",
+          "LES"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p"
+        ],
+        "files": [
+          [
+            "constant/transportProperties",
+            "constant/physicalProperties"
+          ],
+          [
+            "constant/momentumTransport",
+            "constant/turbulenceProperties"
+          ]
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "PIMPLE"
+          }
+        ]
+      }
+    },
+    "pisoFoam": {
+      "style": "legacy",
+      "executable": "pisoFoam",
+      "priority": 2,
+      "conditions": {
+        "flow_regime": [
+          "incompressible"
+        ],
+        "time_treatment": [
+          "transient"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS",
+          "LES"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p"
+        ],
+        "files": [
+          [
+            "constant/transportProperties",
+            "constant/physicalProperties"
+          ],
+          [
+            "constant/momentumTransport",
+            "constant/turbulenceProperties"
+          ]
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "PISO"
+          }
+        ]
+      }
+    },
+    "icoFoam": {
+      "style": "legacy",
+      "executable": "icoFoam",
+      "priority": 3,
+      "conditions": {
+        "flow_regime": [
+          "incompressible"
+        ],
+        "time_treatment": [
+          "transient"
+        ],
+        "simulation_type": [
+          "laminar"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p"
+        ],
+        "files": [
+          [
+            "constant/transportProperties",
+            "constant/physicalProperties"
+          ]
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "PISO"
+          }
+        ]
+      }
+    },
+    "rhoSimpleFoam": {
+      "style": "legacy",
+      "executable": "rhoSimpleFoam",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "compressible"
+        ],
+        "time_treatment": [
+          "steady"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p",
+          "T"
+        ],
+        "files": [
+          [
+            "constant/thermophysicalProperties",
+            "constant/physicalProperties"
+          ],
+          [
+            "constant/momentumTransport",
+            "constant/turbulenceProperties"
+          ]
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "SIMPLE"
+          }
+        ]
+      }
+    },
+    "rhoPimpleFoam": {
+      "style": "legacy",
+      "executable": "rhoPimpleFoam",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "compressible"
+        ],
+        "time_treatment": [
+          "transient",
+          "pseudo-transient"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS",
+          "LES"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p",
+          "T"
+        ],
+        "files": [
+          [
+            "constant/thermophysicalProperties",
+            "constant/physicalProperties"
+          ],
+          [
+            "constant/momentumTransport",
+            "constant/turbulenceProperties"
+          ]
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "PIMPLE"
+          }
+        ]
+      }
+    },
+    "interFoam": {
+      "style": "legacy",
+      "executable": "interFoam",
+      "priority": 1,
+      "conditions": {
+        "flow_regime": [
+          "multiphase"
+        ],
+        "time_treatment": [
+          "transient"
+        ],
+        "simulation_type": [
+          "laminar",
+          "RAS",
+          "LES"
+        ]
+      },
+      "requires": {
+        "fields": [
+          "U",
+          "p_rgh",
+          "alpha.*"
+        ],
+        "files": [
+          [
+            "constant/transportProperties",
+            "constant/physicalProperties"
+          ],
+          [
+            "constant/g"
+          ]
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "PIMPLE"
+          }
+        ]
+      }
+    }
+  },
+  "preprocessing": {
+    "setFields": {
+      "order": 10,
+      "applies_to_solvers": [
+        "incompressibleVoF",
+        "interFoam"
+      ],
+      "requires": {
+        "files": [
+          [
+            "system/setFieldsDict"
+          ]
+        ]
+      },
+      "default_args": [],
+      "notes": "Initialises phase fractions from setFieldsDict."
+    },
+    "potentialFoam": {
+      "order": 20,
+      "applies_to_solvers": [
+        "incompressibleFluid",
+        "simpleFoam",
+        "pimpleFoam",
+        "pisoFoam"
+      ],
+      "requires": {
+        "fields": [
+          "U",
+          "p"
+        ],
+        "entries": [
+          {
+            "file": "system/fvSolution",
+            "entry": "potentialFlow"
+          }
+        ]
+      },
+      "skip_if": {
+        "restart": [
+          true
+        ]
+      },
+      "default_args": [],
+      "notes": "Incompressible potential-flow initialisation of U and p. Skipped on restarts because it would overwrite developed fields."
+    }
+  }
+}
